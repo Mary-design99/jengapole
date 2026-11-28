@@ -18,6 +18,17 @@ from .serializers import (
     MaterialLockSerializer,
     MaterialVoucherSerializer,
 )
+import uuid
+from .models import User, Material, MaterialLock, MaterialVoucher, MpesaPayment
+from .serializers import (
+    UserProfileSerializer,
+    RegisterSerializer,
+    MaterialSerializer,
+    MaterialLockSerializer,
+    MaterialVoucherSerializer,
+    MpesaPaymentSerializer,
+)
+from .mpesa import trigger_stk_push, format_kenyan_phone
 
 
 class RegisterView(APIView):
@@ -218,3 +229,167 @@ class RedeemPickupPinView(APIView):
                 {'error': f'No active pickup voucher found for PIN {pin}.'},
                 status=status.HTTP_404_NOT_FOUND
             )
+def credit_builder_material_lock(payment: MpesaPayment):
+    """Helper: Atomically credits locked units into the Builder's MaterialLock."""
+    lock, _ = MaterialLock.objects.get_or_create(
+        builder=payment.builder,
+        material=payment.material,
+        defaults={'target_qty': max(50, payment.units_locked)},
+    )
+    lock.paid_qty += payment.units_locked
+    lock.save(update_fields=['paid_qty', 'updated_at'])
+    return lock
+
+
+class MpesaTopUpView(APIView):
+    """
+    POST /api/mpesa/topup/
+    Initiates a live M-Pesa Daraja STK Push for a Builder to lock materials polepole.
+    Pass {"simulate": true} during offline dev if you want to test without Daraja keys.
+    """
+    permission_classes = [IsBuilder]
+
+    def post(self, request):
+        material_id = request.data.get('material')
+        phone_number = request.data.get('phone_number') or request.user.phone_number
+        simulate = bool(request.data.get('simulate', False))
+
+        try:
+            amount = Decimal(str(request.data.get('amount', 0)))
+        except Exception:
+            return Response({'error': 'Enter a valid amount.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not material_id or not phone_number or amount <= 0:
+            return Response(
+                {'error': 'material, phone_number, and a positive amount are required.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        material = Material.objects.filter(id=material_id, is_active=True).first()
+        if not material:
+            return Response({'error': 'Material not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        units_to_lock = int(amount // material.unit_price)
+        if units_to_lock < 1:
+            return Response(
+                {'error': f'Minimum top-up for {material.name} is Ksh {material.unit_price} (1 unit).'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        formatted_phone = format_kenyan_phone(phone_number)
+
+        # Fast offline simulation mode (handy when Daraja sandbox is slow)
+        if simulate:
+            with transaction.atomic():
+                payment = MpesaPayment.objects.create(
+                    builder=request.user,
+                    material=material,
+                    phone_number=formatted_phone,
+                    amount=amount,
+                    units_locked=units_to_lock,
+                    checkout_request_id=f'SIM-{uuid.uuid4().hex[:10].upper()}',
+                    mpesa_receipt_number=f'SK{uuid.uuid4().hex[:8].upper()}',
+                    status=MpesaPayment.Status.COMPLETED,
+                    result_desc='Simulated M-Pesa confirmation',
+                )
+                credit_builder_material_lock(payment)
+            return Response({
+                'message': f'Confirmed! Locked {units_to_lock} {material.unit} of {material.name}.',
+                'payment': MpesaPaymentSerializer(payment).data,
+            }, status=status.HTTP_201_CREATED)
+
+        # Live Safaricom Daraja STK Push
+        try:
+            daraja_res = trigger_stk_push(
+                phone_number=formatted_phone,
+                amount=int(amount),
+                account_ref=f'JP-{material.id}',
+                description='JengaPoleLock',
+            )
+        except Exception as exc:
+            return Response(
+                {'error': f'Failed to reach M-Pesa Daraja: {str(exc)}'},
+                status=status.HTTP_502_BAD_GATEWAY
+            )
+
+        if daraja_res.get('ResponseCode') != '0':
+            return Response(
+                {'error': daraja_res.get('errorMessage') or daraja_res.get('ResponseDescription') or 'STK Push failed.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        payment = MpesaPayment.objects.create(
+            builder=request.user,
+            material=material,
+            phone_number=formatted_phone,
+            amount=amount,
+            units_locked=units_to_lock,
+            checkout_request_id=daraja_res.get('CheckoutRequestID'),
+            status=MpesaPayment.Status.PENDING,
+            result_desc=daraja_res.get('CustomerMessage', 'STK Push sent'),
+        )
+
+        return Response({
+            'message': 'STK Push sent! Enter your M-Pesa PIN on your phone.',
+            'payment': MpesaPaymentSerializer(payment).data,
+        }, status=status.HTTP_201_CREATED)
+
+
+class MpesaCallbackView(APIView):
+    """
+    POST /api/mpesa/callback/
+    Safaricom Daraja calls this URL after the user enters their M-Pesa PIN.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        stk_callback = request.data.get('Body', {}).get('stkCallback', {})
+        checkout_id = stk_callback.get('CheckoutRequestID')
+        result_code = stk_callback.get('ResultCode')
+        result_desc = stk_callback.get('ResultDesc', '')
+
+        if not checkout_id:
+            return Response({'ResultCode': 0, 'ResultDesc': 'Accepted'})
+
+        try:
+            with transaction.atomic():
+                payment = MpesaPayment.objects.select_for_update().get(checkout_request_id=checkout_id)
+                if payment.status == MpesaPayment.Status.COMPLETED:
+                    return Response({'ResultCode': 0, 'ResultDesc': 'Already processed'})
+
+                if result_code == 0:
+                    items = stk_callback.get('CallbackMetadata', {}).get('Item', [])
+                    receipt = next(
+                        (item.get('Value') for item in items if item.get('Name') == 'MpesaReceiptNumber'),
+                        None
+                    )
+                    payment.status = MpesaPayment.Status.COMPLETED
+                    payment.mpesa_receipt_number = receipt
+                    payment.result_desc = result_desc
+                    payment.save(update_fields=['status', 'mpesa_receipt_number', 'result_desc'])
+                    credit_builder_material_lock(payment)
+                else:
+                    payment.status = MpesaPayment.Status.FAILED
+                    payment.result_desc = result_desc
+                    payment.save(update_fields=['status', 'result_desc'])
+        except MpesaPayment.DoesNotExist:
+            pass
+
+        return Response({'ResultCode': 0, 'ResultDesc': 'Accepted'})
+
+
+class MpesaPaymentHistoryView(APIView):
+    """GET /api/mpesa/history/ — Builder sees only their own M-Pesa deposits."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        if user.role == User.Role.BUILDER:
+            qs = MpesaPayment.objects.filter(builder=user).select_related('material').order_by('-created_at')
+        elif user.role == User.Role.STORE_MANAGER:
+            qs = MpesaPayment.objects.filter(material__store_manager=user).select_related('material').order_by('-created_at')
+        else:
+            qs = MpesaPayment.objects.none()
+
+        return Response(MpesaPaymentSerializer(qs, many=True).data)
+

@@ -25,7 +25,8 @@ SECRET_KEY = 'django-insecure-+(%6^vgg0yh$aq1&d5pz$mzs#y)m)5$6$u-n=&*8j-p2-h7@wv
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', '.ngrok-free.dev', '.ngrok-free.app']
+
 
 
 # Application definition
@@ -151,5 +152,15 @@ SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(hours=12),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
 }
+# M-Pesa Daraja Sandbox Configuration
+MPESA_ENV = 'sandbox'
+MPESA_CONSUMER_KEY = '22gLKkgEr06cs48A4S0l5O1AAosDKWKGhW74aPtL8gtHLvI9'
+MPESA_CONSUMER_SECRET = '4xZESaPVfo32t5ALX0WNLzfwzGRPfv8StvC1ZpnDIJWMeWIuldo7p5e8OKS0OzLG'
+MPESA_SHORTCODE = '174379'
+MPESA_PASSKEY = 'bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919'
+# Replace this with your live ngrok HTTPS URL when testing real STK callbacks:
+MPESA_CALLBACK_URL = "https://ngrok-free.dev"
+
+
 
 

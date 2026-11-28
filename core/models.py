@@ -115,3 +115,29 @@ class MaterialVoucher(models.Model):
                     self.pin = candidate
                     break
         super().save(*args, **kwargs)
+class MpesaPayment(models.Model):
+    """Tracks every M-Pesa STK Push top-up and links it to a Builder's MaterialLock."""
+
+    class Status(models.TextChoices):
+        PENDING = 'PENDING', 'Pending'
+        COMPLETED = 'COMPLETED', 'Completed'
+        FAILED = 'FAILED', 'Failed'
+
+    builder = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='mpesa_payments',
+        limit_choices_to={'role': User.Role.BUILDER}
+    )
+    material = models.ForeignKey(Material, on_delete=models.PROTECT, related_name='payments')
+    phone_number = models.CharField(max_length=15)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    units_locked = models.PositiveIntegerField(default=0)
+    checkout_request_id = models.CharField(max_length=100, unique=True, blank=True, null=True)
+    mpesa_receipt_number = models.CharField(max_length=50, blank=True, null=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    result_desc = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.builder.username} — Ksh {self.amount} ({self.status})"

@@ -8,6 +8,9 @@ from .views import (
     BuilderEscrowViewSet,
     MaterialVoucherViewSet,
     RedeemPickupPinView,
+    MpesaTopUpView,
+    MpesaCallbackView,
+    MpesaPaymentHistoryView,
 )
 
 router = DefaultRouter()
@@ -21,4 +24,7 @@ urlpatterns = [
     path('api/auth/me/', MeView.as_view(), name='auth-me'),
     path('api/', include(router.urls)),
     path('api/dispatch-pin/', RedeemPickupPinView.as_view(), name='dispatch-pin'),
+    path('api/mpesa/topup/', MpesaTopUpView.as_view(), name='mpesa-topup'),
+    path('api/mpesa/callback/', MpesaCallbackView.as_view(), name='mpesa-callback'),
+    path('api/mpesa/history/', MpesaPaymentHistoryView.as_view(), name='mpesa-history'),
 ]

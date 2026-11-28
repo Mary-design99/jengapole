@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import User, Material, MaterialLock, MaterialVoucher
+from .models import User, Material, MaterialLock, MaterialVoucher, MpesaPayment
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
@@ -128,3 +128,32 @@ class MaterialVoucherSerializer(serializers.ModelSerializer):
                 'quantity': f'Only {lock.uncollected_qty} {lock.material.unit} available to collect.'
             })
         return attrs
+class MpesaPaymentSerializer(serializers.ModelSerializer):
+    material_name = serializers.CharField(source='material.name', read_only=True)
+    unit = serializers.CharField(source='material.unit', read_only=True)
+
+    class Meta:
+        model = MpesaPayment
+        fields = [
+            'id',
+            'material',
+            'material_name',
+            'unit',
+            'phone_number',
+            'amount',
+            'units_locked',
+            'checkout_request_id',
+            'mpesa_receipt_number',
+            'status',
+            'result_desc',
+            'created_at',
+        ]
+        read_only_fields = [
+            'id',
+            'units_locked',
+            'checkout_request_id',
+            'mpesa_receipt_number',
+            'status',
+            'result_desc',
+            'created_at',
+        ]
