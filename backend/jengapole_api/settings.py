@@ -151,6 +151,7 @@ SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(hours=12),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
 }
+MPESA_SIMULATION_MODE = True  # Development only
 # M-Pesa Daraja Sandbox Configuration
 MPESA_ENV = 'sandbox'
 MPESA_CONSUMER_KEY = '22gLKkgEr06cs48A4S0l5O1AAosDKWKGhW74aPtL8gtHLvI9'

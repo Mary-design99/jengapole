@@ -25,7 +25,7 @@ export default function BuilderPortal({ user, onLogout }) {
   // Pickup PIN modal state
   const [showPinModal, setShowPinModal] = useState(false);
   const [pinMaterialId, setPinMaterialId] = useState('');
-  const [pinQty, setPinQty] = useState('5');
+  const [pinQty, setPinQty] = useState('1');
   const [pinFundi, setPinFundi] = useState('Fundi Peter Omondi');
   const [pinDate, setPinDate] = useState(() => {
     const d = new Date();
@@ -100,6 +100,22 @@ export default function BuilderPortal({ user, onLogout }) {
   const selectedMpesaMat = materials.find(
     (m) => String(m.id) === String(mpesaMaterialId)
   );
+
+  // Full units currently available for the selected material.
+  const selectedPinLock = locks.find(
+    (l) => String(l.material) === String(pinMaterialId)
+  );
+
+  const availablePinUnits = selectedPinLock
+    ? Math.floor(
+        Math.max(
+          0,
+          Number(selectedPinLock.paid_qty || 0) -
+            Number(selectedPinLock.collected_qty || 0)
+        )
+      )
+    : 0;
+
   const previewUnits =
     selectedMpesaMat && Number(selectedMpesaMat.unit_price) > 0
       ? Math.floor(Number(mpesaAmount || 0) / Number(selectedMpesaMat.unit_price))
@@ -135,6 +151,7 @@ export default function BuilderPortal({ user, onLogout }) {
 
   async function handlePinSubmit(e) {
     e.preventDefault();
+
     setSubmittingPin(true);
     setBanner('');
     setErrorMsg('');
@@ -144,7 +161,47 @@ export default function BuilderPortal({ user, onLogout }) {
     );
 
     if (!matchingLock) {
-      setErrorMsg('Lock at least 1 unit of this material before generating a Pickup PIN.');
+      setErrorMsg('No escrow lock found for this material.');
+      setSubmittingPin(false);
+      return;
+    }
+
+    const paid = Number(matchingLock.paid_qty || 0);
+    const collected = Number(matchingLock.collected_qty || 0);
+    const ready = Math.max(0, paid - collected);
+    const availableUnits = Math.floor(ready);
+    const quantity = Number(pinQty);
+
+    if (availableUnits < 1) {
+      setErrorMsg(
+        `You need at least 1 full unit before generating a PIN. Available: ${ready}.`
+      );
+      setSubmittingPin(false);
+      return;
+    }
+
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      setErrorMsg('Please enter a valid whole number of units.');
+      setSubmittingPin(false);
+      return;
+    }
+
+    if (quantity > availableUnits) {
+      setErrorMsg(
+        `You only have ${availableUnits} full units available.`
+      );
+      setSubmittingPin(false);
+      return;
+    }
+
+    if (!pinFundi.trim()) {
+      setErrorMsg('Please enter the authorized fundi name.');
+      setSubmittingPin(false);
+      return;
+    }
+
+    if (!pinDate) {
+      setErrorMsg('Please select a pickup date.');
       setSubmittingPin(false);
       return;
     }
@@ -152,22 +209,41 @@ export default function BuilderPortal({ user, onLogout }) {
     try {
       const res = await api.post('/vouchers/', {
         lock: matchingLock.id,
-        quantity: Number(pinQty),
+        quantity,
         fundi_name: pinFundi.trim(),
         pickup_date: pinDate,
       });
 
       setShowPinModal(false);
+      setPinQty('1');
       setBanner(
         `Pickup PIN ${res.data?.pin || ''} generated for ${pinFundi.trim()}.`
       );
       await loadBuilderData();
     } catch (err) {
-      setErrorMsg(
-        err.response?.data?.error ||
-          err.response?.data?.detail ||
-          'Could not generate Pickup PIN.'
-      );
+      const data = err.response?.data;
+      let message = 'Could not generate Pickup PIN.';
+
+      if (typeof data === 'string') {
+        message = data;
+      } else if (data && typeof data === 'object') {
+        message =
+          data.error ||
+          data.detail ||
+          Object.entries(data)
+            .map(([field, value]) => {
+              const description = Array.isArray(value)
+                ? value.join(', ')
+                : typeof value === 'object'
+                  ? JSON.stringify(value)
+                  : String(value);
+              return `${field}: ${description}`;
+            })
+            .join(' | ') ||
+          message;
+      }
+
+      setErrorMsg(message);
     } finally {
       setSubmittingPin(false);
     }
@@ -327,9 +403,10 @@ export default function BuilderPortal({ user, onLogout }) {
                         </button>
                         <button
                           className="btn btn-sm btn-warning fw-semibold"
-                          disabled={ready <= 0}
+                          disabled={Math.floor(ready) < 1 || submittingPin}
                           onClick={() => {
                             setPinMaterialId(String(lock.material));
+                            setPinQty('1');
                             setShowPinModal(true);
                           }}
                         >
@@ -537,7 +614,10 @@ export default function BuilderPortal({ user, onLogout }) {
                     <select
                       className="form-select"
                       value={pinMaterialId}
-                      onChange={(e) => setPinMaterialId(e.target.value)}
+                      onChange={(e) => {
+                        setPinMaterialId(e.target.value);
+                        setPinQty('1');
+                      }}
                       required
                     >
                       {materials.map((m) => (
@@ -554,6 +634,8 @@ export default function BuilderPortal({ user, onLogout }) {
                         type="number"
                         className="form-control"
                         min="1"
+                        max={availablePinUnits}
+                        step="1"
                         value={pinQty}
                         onChange={(e) => setPinQty(e.target.value)}
                         required
@@ -592,7 +674,13 @@ export default function BuilderPortal({ user, onLogout }) {
                   <button
                     type="submit"
                     className="btn btn-warning fw-bold"
-                    disabled={submittingPin}
+                    disabled={
+                      submittingPin ||
+                      availablePinUnits < 1 ||
+                      !Number.isInteger(Number(pinQty)) ||
+                      Number(pinQty) < 1 ||
+                      Number(pinQty) > availablePinUnits
+                    }
                   >
                     {submittingPin ? 'Generating...' : 'Generate PIN'}
                   </button>
