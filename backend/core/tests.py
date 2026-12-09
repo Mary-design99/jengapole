@@ -350,3 +350,26 @@ class JengaPoleApiTests(APITestCase):
         cb_get = self.client.get(reverse('mpesa-callback'))
         self.assertEqual(cb_get.status_code, status.HTTP_200_OK)
         self.assertEqual(cb_get.data['status'], 'ready')
+
+    def test_extended_categories_and_units(self):
+        self.client.force_authenticate(self.manager)
+        res = self.client.post(
+            '/api/materials/',
+            {
+                'name': 'PPR Pipe 25mm',
+                'category': 'Plumbing',
+                'unit': 'Pieces',
+                'unit_price': '450.00',
+                'stock_quantity': '60.00',
+            },
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res.data['category'], 'Plumbing')
+        self.assertEqual(res.data['unit'], 'Pieces')
+
+        self.client.force_authenticate(user=None)
+        filtered = self.client.get('/api/materials/?category=Plumbing')
+        self.assertEqual(filtered.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(filtered.data), 1)
+        self.assertEqual(filtered.data[0]['name'], 'PPR Pipe 25mm')

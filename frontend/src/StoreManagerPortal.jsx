@@ -988,6 +988,11 @@ export default function StoreManagerPortal({
                         <option value="Roofing">Roofing</option>
                         <option value="Aggregates">Aggregates</option>
                         <option value="Timber">Timber</option>
+                        <option value="Plumbing">Plumbing</option>
+                        <option value="Electrical">Electrical</option>
+                        <option value="Paint & Finishing">Paint &amp; Finishing</option>
+                        <option value="Hardware & Fasteners">Hardware &amp; Fasteners</option>
+                        <option value="Waterproofing">Waterproofing</option>
                       </select>
                     </div>
                     <div className="col-6">
@@ -1003,6 +1008,13 @@ export default function StoreManagerPortal({
                         <option value="Sheets">Sheets</option>
                         <option value="Tonnes">Tonnes</option>
                         <option value="Feet">Feet</option>
+                        <option value="Pieces">Pieces</option>
+                        <option value="Litres">Litres</option>
+                        <option value="Buckets">Buckets</option>
+                        <option value="Rolls">Rolls</option>
+                        <option value="Boxes">Boxes</option>
+                        <option value="Sq. Meters">Sq. Meters</option>
+                        <option value="Metres">Metres</option>
                       </select>
                     </div>
                   </div>

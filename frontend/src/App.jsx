@@ -4,7 +4,20 @@ import BuilderPortal from './BuilderPortal';
 import StoreManagerPortal from './StoreManagerPortal';
 
 const CURRENT_YEAR = new Date().getFullYear();
-const CATEGORIES = ['All', 'Cement', 'Walling', 'Steel', 'Roofing', 'Aggregates', 'Timber'];
+const CATEGORIES = [
+  'All',
+  'Cement',
+  'Walling',
+  'Steel',
+  'Roofing',
+  'Aggregates',
+  'Timber',
+  'Plumbing',
+  'Electrical',
+  'Paint & Finishing',
+  'Hardware & Fasteners',
+  'Waterproofing',
+];
 
 function stockBadge(mat) {
   const status = mat.stock_status || (Number(mat.stock_quantity) > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK');

@@ -47,6 +47,11 @@ class Material(models.Model):
         ROOFING = 'Roofing', 'Roofing'
         AGGREGATES = 'Aggregates', 'Aggregates'
         TIMBER = 'Timber', 'Timber'
+        PLUMBING = 'Plumbing', 'Plumbing'
+        ELECTRICAL = 'Electrical', 'Electrical'
+        PAINT_FINISHING = 'Paint & Finishing', 'Paint & Finishing'
+        HARDWARE_FASTENERS = 'Hardware & Fasteners', 'Hardware & Fasteners'
+        WATERPROOFING = 'Waterproofing', 'Waterproofing'
 
     store_manager = models.ForeignKey(
         settings.AUTH_USER_MODEL,
