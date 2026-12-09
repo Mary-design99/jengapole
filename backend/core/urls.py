@@ -2,6 +2,7 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenRefreshView
 from .views import (
+    ApiRootView,
     RegisterView,
     RoleLoginView,
     MeView,
@@ -22,6 +23,7 @@ router.register(r'escrow-locks', BuilderEscrowViewSet, basename='escrow-lock')
 router.register(r'vouchers', MaterialVoucherViewSet, basename='voucher')
 
 urlpatterns = [
+    path('', ApiRootView.as_view(), name='service-root'),
     path('api/auth/register/', RegisterView.as_view(), name='auth-register'),
     path('api/auth/login/', RoleLoginView.as_view(), name='auth-login'),
     path('api/auth/refresh/', TokenRefreshView.as_view(), name='auth-refresh'),

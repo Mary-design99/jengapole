@@ -56,6 +56,24 @@ def calculate_material_units(amount, unit_price):
     )
 
 
+class ApiRootView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        return Response({
+            'service': 'JengaPole API',
+            'status': 'ok',
+            'endpoints': {
+                'materials': '/api/materials/',
+                'mpesa_config': '/api/mpesa/config/',
+                'mpesa_callback': '/api/mpesa/callback/',
+                'auth_login': '/api/auth/login/',
+                'auth_register': '/api/auth/register/',
+                'admin': '/admin/',
+            },
+        })
+
+
 class RegisterView(APIView):
     permission_classes = [permissions.AllowAny]
 
@@ -833,6 +851,12 @@ class MpesaPaymentStatusView(APIView):
 
 class MpesaCallbackView(APIView):
     permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        return Response({
+            'status': 'ready',
+            'message': 'JengaPole M-Pesa Daraja callback endpoint is live. Send Safaricom STK Callback JSON via POST.',
+        })
 
     def post(self, request):
         expected_secret = getattr(settings, 'MPESA_CALLBACK_SECRET', '')

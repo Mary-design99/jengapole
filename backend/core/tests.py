@@ -341,3 +341,12 @@ class JengaPoleApiTests(APITestCase):
         # Deleting a material with locks returns 400 instead of 500 ProtectedError
         del_res = self.client.delete(f'/api/materials/{self.cement.id}/')
         self.assertEqual(del_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_api_root_and_mpesa_callback_get_ready(self):
+        root_res = self.client.get(reverse('service-root'))
+        self.assertEqual(root_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(root_res.data['status'], 'ok')
+
+        cb_get = self.client.get(reverse('mpesa-callback'))
+        self.assertEqual(cb_get.status_code, status.HTTP_200_OK)
+        self.assertEqual(cb_get.data['status'], 'ready')
