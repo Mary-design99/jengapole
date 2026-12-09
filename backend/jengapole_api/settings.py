@@ -177,6 +177,10 @@ CORS_ALLOWED_ORIGINS = _env_list(
     ],
 )
 
+CORS_ALLOWED_ORIGIN_REGEXES = [
+    r"^https://jengapole(?:-[a-z0-9-]+)?\.vercel\.app$",
+]
+
 CSRF_TRUSTED_ORIGINS = _env_list(
     'CSRF_TRUSTED_ORIGINS',
     [

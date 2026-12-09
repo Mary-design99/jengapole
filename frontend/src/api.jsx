@@ -1,8 +1,20 @@
 import axios from 'axios';
 
-const rawBaseUrl =
-  import.meta.env.VITE_API_URL || 'https://jengapole-api.onrender.com';
-export const API_BASE_URL = rawBaseUrl.replace(/\/+$/, '');
+function resolveApiBaseUrl() {
+  const envUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+  if (envUrl) {
+    return envUrl.endsWith('/api') ? envUrl : `${envUrl}/api`;
+  }
+  if (
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+  ) {
+    return '/api';
+  }
+  return 'https://jengapole-api.onrender.com/api';
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
 
 export function resolveMediaUrl(photo) {
   if (!photo) return '';
@@ -10,13 +22,21 @@ export function resolveMediaUrl(photo) {
     return photo;
   }
   const path = photo.startsWith('/') ? photo : `/${photo}`;
-  const mediaOrigin = (
-    import.meta.env.VITE_MEDIA_ORIGIN || API_BASE_URL
-  ).replace(/\/+$/, '');
-  return `${mediaOrigin}${path}`;
+  const envOrigin = (import.meta.env.VITE_MEDIA_ORIGIN || '').trim().replace(/\/+$/, '');
+  if (envOrigin) {
+    return `${envOrigin}${path}`;
+  }
+  if (API_BASE_URL.startsWith('http')) {
+    const apiOrigin = API_BASE_URL.replace(/\/api$/, '');
+    return `${apiOrigin}${path}`;
+  }
+  return path;
 }
 
 export function extractApiError(err, fallback = 'Something went wrong. Please try again.') {
+  if (err?.code === 'ERR_NETWORK' || err?.message === 'Network Error') {
+    return 'Cannot reach the JengaPole server right now (if Render was asleep, wait 30 seconds and refresh).';
+  }
   const data = err?.response?.data;
   if (!data) return err?.message || fallback;
   if (typeof data === 'string') return data;
@@ -38,6 +58,7 @@ export function extractApiError(err, fallback = 'Something went wrong. Please tr
 
 const api = axios.create({
   baseURL: API_BASE_URL,
+  timeout: 60000,
 });
 
 api.interceptors.request.use((config) => {
