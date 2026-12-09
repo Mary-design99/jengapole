@@ -1,6 +1,8 @@
 import axios from 'axios';
 
-export const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
+const rawBaseUrl =
+  import.meta.env.VITE_API_URL || 'https://jengapole-api.onrender.com';
+export const API_BASE_URL = rawBaseUrl.replace(/\/+$/, '');
 
 export function resolveMediaUrl(photo) {
   if (!photo) return '';
@@ -8,7 +10,9 @@ export function resolveMediaUrl(photo) {
     return photo;
   }
   const path = photo.startsWith('/') ? photo : `/${photo}`;
-  const mediaOrigin = import.meta.env.VITE_MEDIA_ORIGIN || '';
+  const mediaOrigin = (
+    import.meta.env.VITE_MEDIA_ORIGIN || API_BASE_URL
+  ).replace(/\/+$/, '');
   return `${mediaOrigin}${path}`;
 }
 
