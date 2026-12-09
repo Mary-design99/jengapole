@@ -9,23 +9,46 @@ https://docs.djangoproject.com/en/5.2/topics/settings/
 For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
+import os
 from datetime import timedelta
 from pathlib import Path
+from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / '.env')
+
+
+def _env_bool(name: str, default: bool = False) -> bool:
+    val = os.getenv(name)
+    if val is None:
+        return default
+    return val.strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def _env_list(name: str, default: list[str]) -> list[str]:
+    val = os.getenv(name)
+    if not val:
+        return default
+    return [item.strip() for item in val.split(',') if item.strip()]
 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-+(%6^vgg0yh$aq1&d5pz$mzs#y)m)5$6$u-n=&*8j-p2-h7@wv'
+SECRET_KEY = os.getenv(
+    'DJANGO_SECRET_KEY',
+    'django-insecure-dev-fallback-key-replace-in-env',
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = _env_bool('DJANGO_DEBUG', True)
 
-ALLOWED_HOSTS = ['localhost', '127.0.0.1', '.ngrok-free.dev', '.ngrok-free.app']
+ALLOWED_HOSTS = _env_list(
+    'DJANGO_ALLOWED_HOSTS',
+    ['localhost', '127.0.0.1', '.ngrok-free.dev', '.ngrok-free.app'],
+)
 
 
 
@@ -121,6 +144,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -130,10 +154,21 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTH_USER_MODEL = 'core.User'
 
 # Allow React (Vite runs on port 5173, CRA runs on 3000) to call Django
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-]
+CORS_ALLOWED_ORIGINS = _env_list(
+    'CORS_ALLOWED_ORIGINS',
+    [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+)
+
+CSRF_TRUSTED_ORIGINS = _env_list(
+    'CSRF_TRUSTED_ORIGINS',
+    [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+)
 
 # Django REST Framework + JWT Authentication
 REST_FRAMEWORK = {
@@ -151,15 +186,15 @@ SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(hours=12),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
 }
-MPESA_SIMULATION_MODE = True  # Development only
-# M-Pesa Daraja Sandbox Configuration
-MPESA_ENV = 'sandbox'
-MPESA_CONSUMER_KEY = '22gLKkgEr06cs48A4S0l5O1AAosDKWKGhW74aPtL8gtHLvI9'
-MPESA_CONSUMER_SECRET = '4xZESaPVfo32t5ALX0WNLzfwzGRPfv8StvC1ZpnDIJWMeWIuldo7p5e8OKS0OzLG'
-MPESA_SHORTCODE = '174379'
-MPESA_PASSKEY = 'bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919'
-# Replace this with your live ngrok HTTPS URL when testing real STK callbacks:
-MPESA_CALLBACK_URL = "https://ngrok-free.dev"
+
+MPESA_SIMULATION_MODE = _env_bool('MPESA_SIMULATION_MODE', False)
+MPESA_ENV = os.getenv('MPESA_ENV', 'sandbox')
+MPESA_CONSUMER_KEY = os.getenv('MPESA_CONSUMER_KEY', '')
+MPESA_CONSUMER_SECRET = os.getenv('MPESA_CONSUMER_SECRET', '')
+MPESA_SHORTCODE = os.getenv('MPESA_SHORTCODE', '174379')
+MPESA_PASSKEY = os.getenv('MPESA_PASSKEY', '')
+MPESA_CALLBACK_URL = os.getenv('MPESA_CALLBACK_URL', '')
+MPESA_CALLBACK_SECRET = os.getenv('MPESA_CALLBACK_SECRET', '')
 
 
 
